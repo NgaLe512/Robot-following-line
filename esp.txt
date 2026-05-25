@@ -1,0 +1,46 @@
+#include <ESP8266WiFi.h>
+
+const char* ssid = "hello";
+const char* password = "12345678";
+
+WiFiServer telnetServer(23);
+WiFiClient telnetClient;
+
+void setup() {
+  // Khởi động cổng Serial nhận dữ liệu từ STM32 (Baudrate bắt buộc phải khớp 115200)
+  Serial.begin(115200);
+  delay(1000);
+
+  WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+  }
+
+  telnetServer.begin();
+  telnetServer.setNoDelay(true); // Tối ưu tốc độ truyền gói tin TCP, giảm độ trễ
+}
+
+void loop() {
+  // 1. Kiểm tra và duy trì kết nối với PuTTY
+  if (telnetServer.hasClient()) {
+    if (!telnetClient || !telnetClient.connected()) {
+      if (telnetClient) telnetClient.stop();
+      telnetClient = telnetServer.available();
+      telnetClient.println("\n=== DA KET NOI HE THONG DO LINE STM32 ===");
+    } else {
+      telnetServer.available().stop();
+    }
+  }
+
+  // 2. ĐỌC DỮ LIỆU TỪ STM32 VÀ BẮN LÊN PUTTY
+  // Nếu có dữ liệu từ STM32 truyền sang cổng Serial
+  if (Serial.available() > 0) {
+    // Đọc chuỗi dữ liệu đến khi gặp ký tự xuống dòng
+    String sensorData = Serial.readStringUntil('\n'); 
+    
+    // Nếu PuTTY đang mở kết nối, đẩy dữ liệu này lên màn hình không dây
+    if (telnetClient && telnetClient.connected()) {
+      telnetClient.println(sensorData); 
+    }
+  }
+}
